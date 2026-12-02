@@ -6,8 +6,13 @@ import type { CommentItem, PrototypePage, PrototypeVersion } from '@workbench/sh
 import { api, apiDelete, apiPatch, apiPost } from '@/lib/api';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { VersionLadder } from '@/components/VersionLadder';
-import { CommentDrawer } from './CommentDrawer';
+import { CommentDrawer, COMMENT_DRAWER_WIDTH } from './CommentDrawer';
 import { CommentComposer } from './CommentComposer';
+
+/** 全屏面板的层；浮层（评论抽屉）必须比它高，否则会被不透明面板整块盖住 */
+const FULLSCREEN_Z = 2000;
+/** 全屏条固定高度，抽屉从它下方开始，右上角「退出全屏」始终露在外面 */
+const FULLSCREEN_BAR_H = 52;
 
 const SOURCE_META = {
   manual: { label: '手动', Icon: User },
@@ -452,7 +457,7 @@ export function PrototypesPage() {
                   // 全屏面板必须是不透明的最高层。--bg 这个变量并不存在，
                   // 用了它会退化成 transparent，底层的侧边栏/标题/页面列表会全透上来叠在一起。
                   ...(fullscreen ? {
-                    position: 'fixed', inset: 0, zIndex: 2000, borderRadius: 0,
+                    position: 'fixed', inset: 0, zIndex: FULLSCREEN_Z, borderRadius: 0,
                     background: 'var(--surface)', display: 'flex', flexDirection: 'column',
                     overflow: 'hidden', isolation: 'isolate',
                   } : {}),
@@ -461,6 +466,7 @@ export function PrototypesPage() {
                 {fullscreen && (
                   <div data-testid="fullscreen-bar" style={{
                     display: 'flex', alignItems: 'center', gap: 12, padding: '10px 16px',
+                    height: FULLSCREEN_BAR_H, boxSizing: 'border-box',
                     borderBottom: '1px solid var(--rule)', flexShrink: 0,
                     background: 'var(--surface)', position: 'relative', zIndex: 1,
                   }}>
@@ -684,7 +690,11 @@ export function PrototypesPage() {
                       />
                     )}
                     {picked && (
-                      <div style={{ position: 'absolute', left: 16, right: 16, bottom: 16 }}>
+                      <div style={{
+                        position: 'absolute', left: 16, bottom: 16,
+                        // 全屏时抽屉浮在预览右侧，输入框要避开它，否则右半边点不到
+                        right: fullscreen && drawerOpen ? 16 + COMMENT_DRAWER_WIDTH + 8 : 16,
+                      }}>
                         <CommentComposer
                           selector={picked.selector}
                           tag={picked.tag}
@@ -706,6 +716,8 @@ export function PrototypesPage() {
         <CommentDrawer
           comments={comments}
           focusId={focusId}
+          zIndex={fullscreen ? FULLSCREEN_Z + 1 : 50}
+          topOffset={fullscreen ? FULLSCREEN_BAR_H : 0}
           busy={resolveComment.isPending || removeComment.isPending}
           onClose={() => setDrawerOpen(false)}
           onFocus={(c) => { setFocusId(c.id); sendToFrame('focus', { selector: c.selector }); }}

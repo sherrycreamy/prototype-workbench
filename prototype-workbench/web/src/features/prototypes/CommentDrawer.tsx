@@ -8,6 +8,9 @@ const STATUS_LABEL: Record<string, string> = {
   deleted: '已删除',
 };
 
+/** 抽屉宽度，宿主算避让距离时共用，避免两边各写一个魔法数字 */
+export const COMMENT_DRAWER_WIDTH = 340;
+
 /** 评论抽屉：按状态分组，点一条会把预览滚到对应元素 */
 export function CommentDrawer({
   comments,
@@ -17,6 +20,8 @@ export function CommentDrawer({
   onDelete,
   busy,
   focusId,
+  zIndex = 50,
+  topOffset = 0,
 }: {
   comments: CommentItem[];
   focusId?: string | null;
@@ -25,6 +30,10 @@ export function CommentDrawer({
   onResolve: (c: CommentItem) => void;
   onDelete: (c: CommentItem) => void;
   busy?: boolean;
+  /** 全屏面板是 2000 层，默认 50 会被它整块盖住；全屏时由宿主提到更上层 */
+  zIndex?: number;
+  /** 全屏时从全屏条下方开始，别盖住右上角「退出全屏」 */
+  topOffset?: number;
 }) {
   const open = comments.filter((c) => c.status === 'open');
   const stale = comments.filter((c) => c.status === 'stale');
@@ -92,7 +101,8 @@ export function CommentDrawer({
       aria-label="评论列表"
       data-testid="comment-drawer"
       style={{
-        position: 'fixed', right: 0, top: 0, bottom: 0, width: 340, zIndex: 50,
+        position: 'fixed', right: 0, top: topOffset, bottom: 0,
+        width: COMMENT_DRAWER_WIDTH, zIndex,
         background: 'var(--surface)', borderLeft: '1px solid var(--border)',
         display: 'flex', flexDirection: 'column',
         boxShadow: '-8px 0 24px rgba(0,0,0,0.06)',
