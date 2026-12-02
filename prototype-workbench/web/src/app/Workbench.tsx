@@ -68,18 +68,36 @@ export function Workbench() {
         style={{
           width: collapsed ? 56 : 'var(--sidebar-width)',
           borderRight: '1px solid var(--border)',
-          padding: collapsed ? '16px 8px' : '20px 12px',
+          padding: collapsed ? '16px 6px' : '20px 12px',
           flexShrink: 0,
           display: 'flex',
           flexDirection: 'column',
           gap: 4,
         }}
       >
-        <Link to="/" aria-label="返回项目列表" title="返回项目列表"
-          style={{ padding: '0 8px', marginBottom: 8, fontSize: 14, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 6 }}>
-          <span className="mono" style={{ color: 'var(--muted)' }}>←</span>
-          {!collapsed && <span>原型工作台</span>}
-        </Link>
+        {/* 收起/展开入口常驻右上角：收起成图标条后仍在同一位置能点回来 */}
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2, marginBottom: 8 }}>
+          <Link to="/" aria-label="返回项目列表" title="返回项目列表"
+            style={{ padding: collapsed ? 0 : '0 8px', fontSize: 14, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+            <span className="mono" style={{ color: 'var(--muted)' }}>←</span>
+            {!collapsed && <span>原型工作台</span>}
+          </Link>
+          <button
+            type="button"
+            className="btn btn-ghost"
+            data-testid="sidebar-toggle"
+            aria-label={toggleLabel}
+            aria-expanded={!collapsed}
+            title={toggleLabel}
+            onClick={() => setCollapsed((v) => !v)}
+            style={{
+              width: 26, height: 26, minWidth: 26, flexShrink: 0, padding: 0,
+              border: '1px solid var(--control)', borderRadius: 6,
+            }}
+          >
+            {collapsed ? <PanelLeftOpen size={15} /> : <PanelLeftClose size={15} />}
+          </button>
+        </div>
         {!collapsed ? (
           <div style={{ padding: '8px 8px 16px', borderBottom: '1px solid var(--rule)', marginBottom: 8 }}>
             <p className="muted" style={{ fontSize: 12, marginBottom: 4 }}>当前项目</p>
@@ -129,19 +147,6 @@ export function Workbench() {
           }}
         >
           <FolderOpen size={15} /> {!collapsed && '打开数据文件夹'}
-        </button>
-        <button
-          type="button"
-          className="btn btn-ghost"
-          data-testid="sidebar-toggle"
-          aria-label={toggleLabel}
-          aria-expanded={!collapsed}
-          title={toggleLabel}
-          onClick={() => setCollapsed((v) => !v)}
-          style={{ marginTop: 8, width: '100%', justifyContent: 'center' }}
-        >
-          {collapsed ? <PanelLeftOpen size={15} /> : <PanelLeftClose size={15} />}
-          {!collapsed && <span style={{ fontSize: 12 }}>收起菜单</span>}
         </button>
         {folderError && <p className="muted" style={{ fontSize: 12, padding: '4px 8px' }}>{folderError}</p>}
       </aside>

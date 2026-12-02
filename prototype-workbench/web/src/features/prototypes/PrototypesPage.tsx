@@ -36,6 +36,8 @@ export function PrototypesPage() {
   const { projectId } = useParams();
   const [searchParams] = useSearchParams();
   const deepLinkPage = searchParams.get('page');
+  const commentsOpenParam = searchParams.get('comments') === 'open';
+  const deepLinkComment = searchParams.get('comment');
   const qc = useQueryClient();
   const [selected, setSelected] = useState<PrototypePage | null>(null);
   const [previewVersion, setPreviewVersion] = useState<number | undefined>(undefined);
@@ -50,6 +52,8 @@ export function PrototypesPage() {
 
   // 评论：模式开关、点中的元素、抽屉状态
   const frameRef = useRef<HTMLIFrameElement>(null);
+  const handledCommentsRef = useRef('');
+  const pendingFocusRef = useRef<string | null>(null);
   const [commentMode, setCommentMode] = useState(false);
   // 画布改字：改完点「保存修改」才生成一个版本
   const [editMode, setEditMode] = useState(false);
@@ -140,6 +144,21 @@ export function PrototypesPage() {
 
   const refreshComments = () => void qc.invalidateQueries({ queryKey: ['comments', selected?.id] });
 
+  // 总览「待处理评论」点进来：默认展开右侧评论列表，并高亮/定位那一条。
+  // 用 ref 记住处理过的深链，避免用户手动关掉抽屉后又被缓存刷新重新弹开。
+  useEffect(() => {
+    if (!commentsOpenParam || !selected) return;
+    const key = `${projectId}:${deepLinkComment ?? ''}`;
+    if (handledCommentsRef.current === key) return;
+    const target = deepLinkComment ? comments.find((c) => c.id === deepLinkComment) : null;
+    // 评论还在加载时等下一次渲染；加载完但这条已不存在，也照样把列表打开
+    if (deepLinkComment && !target && !commentData) return;
+    handledCommentsRef.current = key;
+    setDrawerOpen(true);
+    setFocusId(target?.id ?? null);
+    if (target) pendingFocusRef.current = target.selector;
+  }, [commentsOpenParam, deepLinkComment, projectId, selected, comments, commentData]);
+
   /** 宿主 → iframe；iframe 只有加载完（ready 或 onLoad）才收得到 */
   const sendToFrame = useCallback(
     (type: string, payload: Record<string, unknown> = {}) => {
@@ -184,6 +203,11 @@ export function PrototypesPage() {
         sendToFrame('set-mode', { enabled: commentMode });
         sendToFrame('set-edit', { enabled: editMode });
         pushComments();
+        // 从总览带 comment= 进来时，等 iframe 真正就绪再滚到那条评论的元素
+        if (pendingFocusRef.current) {
+          sendToFrame('focus', { selector: pendingFocusRef.current });
+          pendingFocusRef.current = null;
+        }
       } else if (data.type === 'edit-dirty') {
         setEditDirty(true);
       } else if (data.type === 'edited') {
@@ -425,14 +449,21 @@ export function PrototypesPage() {
                 data-testid="preview-panel"
                 style={{
                   padding: 0,
+                  // 全屏面板必须是不透明的最高层。--bg 这个变量并不存在，
+                  // 用了它会退化成 transparent，底层的侧边栏/标题/页面列表会全透上来叠在一起。
                   ...(fullscreen ? {
-                    position: 'fixed', inset: 0, zIndex: 1000, borderRadius: 0,
-                    background: 'var(--bg)', display: 'flex', flexDirection: 'column', overflow: 'hidden',
+                    position: 'fixed', inset: 0, zIndex: 2000, borderRadius: 0,
+                    background: 'var(--surface)', display: 'flex', flexDirection: 'column',
+                    overflow: 'hidden', isolation: 'isolate',
                   } : {}),
                 }}
               >
                 {fullscreen && (
-                  <div data-testid="fullscreen-bar" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 16px', borderBottom: '1px solid var(--rule)', flexShrink: 0 }}>
+                  <div data-testid="fullscreen-bar" style={{
+                    display: 'flex', alignItems: 'center', gap: 12, padding: '10px 16px',
+                    borderBottom: '1px solid var(--rule)', flexShrink: 0,
+                    background: 'var(--surface)', position: 'relative', zIndex: 1,
+                  }}>
                     <Maximize2 size={14} />
                     <strong style={{ fontSize: 14 }}>全屏预览 · {selected.name} · v{viewVersion}</strong>
                     <span className="muted" style={{ fontSize: 12 }}>按 Esc 或点右侧按钮退出</span>
@@ -442,7 +473,10 @@ export function PrototypesPage() {
                     </button>
                   </div>
                 )}
-                <div aria-label="版本来源" style={{ display: 'flex', gap: 6, flexWrap: 'wrap', padding: '10px 16px 0' }}>
+                <div aria-label="版本来源" style={{
+                  display: 'flex', gap: 6, flexWrap: 'wrap', padding: '10px 16px 0',
+                  ...(fullscreen ? { flexShrink: 0, background: 'var(--surface)' } : {}),
+                }}>
                   {(versions?.versions || []).map((v) => {
                     const meta = sourceMeta(v.source);
                     const active = (previewVersion ?? selected.current_version) === v.version_no;
@@ -466,7 +500,11 @@ export function PrototypesPage() {
                     );
                   })}
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 16px', borderBottom: '1px solid var(--rule)', flexWrap: 'wrap' }}>
+                <div style={{
+                  display: 'flex', alignItems: 'center', gap: 12, padding: '12px 16px',
+                  borderBottom: '1px solid var(--rule)', flexWrap: 'wrap',
+                  ...(fullscreen ? { flexShrink: 0, background: 'var(--surface)' } : {}),
+                }}>
                   <strong style={{ fontSize: 14 }}>{selected.name}</strong>
                   <span className="muted" style={{ fontSize: 12 }}>版本</span>
                   <select
@@ -609,7 +647,7 @@ export function PrototypesPage() {
                 ) : (
                   <div style={{
                     position: 'relative',
-                    ...(fullscreen ? { flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' } : {}),
+                    ...(fullscreen ? { flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', background: '#fff' } : {}),
                   }}>
                     {previewError ? (
                       <div className="empty-state" data-testid="preview-error" style={{ minHeight: 320 }}>
@@ -634,6 +672,8 @@ export function PrototypesPage() {
                           sendToFrame('set-mode', { enabled: commentMode });
                           sendToFrame('set-edit', { enabled: editMode });
                           pushComments();
+                          // onLoad 可能早于 overlay 的 ready，这里先发一次；ready 会再兜底并清标记
+                          if (pendingFocusRef.current) sendToFrame('focus', { selector: pendingFocusRef.current });
                         }}
                         style={{
                           width: '100%',

@@ -52,6 +52,10 @@ export function TodosPage() {
   const pageName = (id?: string) => pagesData?.pages.find((p) => p.id === id)?.name || '原型页';
   const targetOptions = targetType === 'page' ? pagesData?.pages || [] : targetType === 'doc' ? docsData?.docs || [] : [];
   const commentPageId = (id?: string | null) => openComments.find((c) => c.id === id)?.pageId;
+  /** 从总览点评论：到对应原型页就默认展开右侧评论列表，并高亮/定位这一条 */
+  const commentHref = (pageId: string, commentId?: string | null) =>
+    `/project/${projectId}/prototypes?page=${encodeURIComponent(pageId)}&comments=open` +
+    (commentId ? `&comment=${encodeURIComponent(commentId)}` : '');
   /** 待办卡片上直接写清要点开哪个对象，而不是一个笼统的「跳转」 */
   const targetLabel = (todo: Todo) => {
     if (todo.target_type === 'page') return pagesData?.pages.find((p) => p.id === todo.target_id)?.name || '原型页面';
@@ -66,7 +70,7 @@ export function TodosPage() {
     if (todo.target_type === 'doc' && todo.target_id) return `${base}/docs?doc=${encodeURIComponent(todo.target_id)}`;
     if (todo.target_type === 'comment') {
       const pid = commentPageId(todo.target_id);
-      if (pid) return `${base}/prototypes?page=${encodeURIComponent(pid)}`;
+      if (pid) return commentHref(pid, todo.target_id);
     }
     if (todo.target_type === 'page' || todo.target_type === 'comment') return `${base}/prototypes`;
     if (todo.target_type === 'doc') return `${base}/docs`;
@@ -123,12 +127,12 @@ export function TodosPage() {
           <div style={{ padding: '10px 16px', borderBottom: '1px solid var(--rule)', display: 'flex', alignItems: 'center', gap: 8 }}>
             <strong style={{ fontSize: 13 }}>待处理评论</strong>
             <span className="pill pill-warning">{openComments.length}</span>
-            <span className="muted" style={{ fontSize: 11, marginLeft: 'auto' }}>点一条跳到页面上那个元素</span>
+            <span className="muted" style={{ fontSize: 11, marginLeft: 'auto' }}>点一条打开评论列表并定位到那个元素</span>
           </div>
           {openComments.slice(0, 6).map((c) => (
             <Link
               key={c.id}
-              to={`/project/${projectId}/prototypes?page=${c.pageId}`}
+              to={commentHref(c.pageId, c.id)}
               data-testid="todo-comment-row"
               style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '10px 16px', borderBottom: '1px solid var(--rule)', fontSize: 13 }}
             >
