@@ -195,8 +195,8 @@ Agent 或编辑器直接改文件时，工作台会把这些改动变成版本�
 ## 测试
 
 ```bash
-npm test             # 单元测试（shared + server + web）150 项
-npm run e2e          # Playwright E2E：v1 验收 7 项 + M2/M3/M4/M5/M6 共 22 项
+npm test             # 单元测试（Vitest，shared + server + web）
+npm run e2e          # Playwright E2E：验收主线 + 各里程碑回归用例
 npm run test:all     # 单测 + E2E
 npm run typecheck    # TypeScript 类型检查
 npm run lint         # ESLint
@@ -213,7 +213,7 @@ npm run drill     # 迁移演练：备份 → 迁移 → 使用 → 回滚 → �
 
 两个脚本都用 `/tmp` 下的临时数据目录，跑完可以直接删。
 
-**参考数值**（Mac，8GB 内存，当前机器内存吃紧时）：保存新版本 p95 ≈ 100ms，搜索 p95 ≈ 30–45ms，MCP 读 p95 ≈ 10ms。冷启动 2–3.5s，其中约 1.1s 是 Node 加载 Fastify / better-sqlite3 的固定开销（本机单是 `import('fastify')` 就在 0.7–2.5s 之间抖动），建库 50ms、样式物化 3ms、监听端口 55ms —— 也就是说 2s 目标的瓶颈在运行时加载，不在我们的初始化逻辑。
+**参考数值**（在一台 8GB 内存的 macOS 开发机上测得，负载较高时）：保存新版本 p95 ≈ 100ms，搜索 p95 ≈ 30–45ms，MCP 读 p95 ≈ 10ms。冷启动 2–3.5s，其中约 1.1s 是 Node 加载 Fastify / better-sqlite3 的固定开销（本机单是 `import('fastify')` 就在 0.7–2.5s 之间抖动），建库 50ms、样式物化 3ms、监听端口 55ms —— 也就是说 2s 目标的瓶颈在运行时加载，不在我们的初始化逻辑。
 
 ## 常见问题
 
@@ -239,14 +239,15 @@ npm run drill     # 迁移演练：备份 → 迁移 → 使用 → 回滚 → �
 - **PRD 模板能用 Word 文件吗 / 文档格式怎么选**：能。设置 → PRD 模板 → 导入 `.doc` / `.docx`，本机服务端读 `word/document.xml` 还原标题、列表、表格、粗斜体与超链接，转成 Markdown 存进模板表；文档页工具栏的「导出格式」下拉可选 `.md` / `.docx`，偏好存本机，刷新/重启都保持。全程不联网、不调用 Word / LibreOffice，也不改文档正文的 `.md` 真源。
 - **Word 导入/导出会丢什么**：老 `.doc` 是二进制格式，只能用 macOS 自带 `textutil` 降级成纯文本，标题/表格/图片格式会丢（界面会明确提示，建议另存为 `.docx`）；`.docx` 里的图片无法还原成本地相对路径，导入时变成 `[图片]` 占位并给警告。反向导出 `.docx` 时，`../assets/` 下的截图会真正嵌进 `word/media`，只有图片文件缺失才给警告；CSS 动画、JS 交互本来就不属于 Word 文档范畴。
 
-## 本地版本控制
+## 版本控制与公开仓库
 
-工作区根目录 `<local-workspace-redacted>` 是本机的 git 仓库（2026-12-02 初始化）。首次提交包含 PRD、开发计划、视觉规范、验收/决策记录，以及 `prototype-workbench/` 的全部源码与测试。**远程配置见仓库说明**。
+本仓库托管在 GitHub（公开）：`https://github.com/sherrycreamy/prototype-workbench`。仓库里只有设计文档、源码与测试，**没有任何运行时用户数据**；根目录另有 `README.md`、`CONTRIBUTING.md`、`CHANGELOG.md` 作为总入口。
 
-- **不入库**：`node_modules/`、`dist/`、`test-results/`、`playwright-report/`、`*.log`、数据库文件、`.env*`、`.DS_Store`、`.workbuddy/`（WorkBuddy 会话记忆，仍保留在本机磁盘）。规则见根目录 `.gitignore` / `.gitattributes`。
-- **用户数据不入仓库**：默认数据目录 `~/SpaceDesignLocal/` 在工作区之外；原型 HTML、文档、评论、导出包都属于运行时数据，不会被提交。
-- **提交约定**：后续每完成一个可独立验证的改动（功能 / 修复 / 文档同步），自行判断并提交一次；纯检查、临时调试、验证未通过的改动不提交。提交前至少确认 typecheck、lint 与相关测试通过。
+- **不入库**：`node_modules/`、`dist/`、`test-results/`、`playwright-report/`、`*.log`、数据库文件、`.env*`、`.DS_Store`、`.workbuddy/`（本地会话状态，仅保留在本机磁盘）。规则见根目录 `.gitignore` / `.gitattributes`。
+- **用户数据不入仓库**：默认数据目录 `~/SpaceDesignLocal/` 在仓库之外；原型 HTML、文档、评论、导出包都属于运行时数据，不会被提交。文档与测试里的 `/absolute/path/...`、`/Users/me/...` 都是占位符，不是真实路径。
+- **发布前脱敏**：仓库不含真实工作区绝对路径、账号邮箱、会话标识、密钥或本机用户名；提交使用 GitHub 提供的 noreply 邮箱。
+- **提交约定**：每完成一个可独立验证的改动（功能 / 修复 / 文档同步）提交一次；纯检查、临时调试、验证未通过的改动不提交。提交前至少确认 typecheck、lint 与相关测试通过。
 
 ## 技术栈
 
-Node 22 + TypeScript + Fastify 5 + SQLite（better-sqlite3，WAL，`user_version` 管 SQL 迁移） + FTS5；React 19 + Vite 7 + TanStack Query + Zustand + Radix + Tailwind；MCP（stdio）；Vitest + Playwright。视觉遵循 `visual-spec.md`（achromatic-ledger 方向 + apple-design 交互）。
+Node 22 + TypeScript + Fastify 5 + SQLite（better-sqlite3，WAL，`user_version` 管 SQL 迁移）+ FTS5 trigram；React 19 + Vite 6 + TanStack Query 5 + Zustand 5 + Radix + 原生 CSS（`web/src/styles/tokens.css` 统一设计令牌）；本地 stdio MCP + Playwright Chromium；Vitest + Playwright 测试。视觉遵循 `visual-spec.md`（achromatic-ledger 方向）。
