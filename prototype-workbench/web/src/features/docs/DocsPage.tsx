@@ -21,6 +21,9 @@ interface PreviewScrollState {
   docHeight: number;
 }
 
+type ExportFormat = 'md' | 'docx';
+const EXPORT_FORMAT_KEY = 'sd-doc-export-format';
+
 export function DocsPage() {
   const { projectId } = useParams();
   const [searchParams] = useSearchParams();
@@ -37,6 +40,10 @@ export function DocsPage() {
   const [splitRatio, setSplitRatio] = useState(50);
   const [docPrompt, setDocPrompt] = useState('');
   const [scrollLabel, setScrollLabel] = useState('');
+  // 导出格式是本机偏好，正文真源始终是 .md；刷新/重启都记住上次选的
+  const [exportFormat, setExportFormat] = useState<ExportFormat>(() =>
+    window.localStorage.getItem(EXPORT_FORMAT_KEY) === 'docx' ? 'docx' : 'md',
+  );
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const scrollStateRef = useRef<PreviewScrollState | null>(null);
   const dragging = useRef(false);
@@ -241,17 +248,19 @@ export function DocsPage() {
 
   const exportDoc = async () => {
     if (!selected) return;
-    const res = await fetch(`/api/docs/${selected.id}/export`);
+    const res = await fetch(`/api/docs/${selected.id}/export?format=${exportFormat}`);
     if (!res.ok) { setNotice('导出失败'); return; }
     const blob = await res.blob();
     const disposition = res.headers.get('Content-Disposition') || '';
     const match = disposition.match(/filename\*=UTF-8''(.+)$/);
-    const name = match ? decodeURIComponent(match[1]) : `${selected.title}.md`;
+    const name = match ? decodeURIComponent(match[1]) : `${selected.title}.${exportFormat}`;
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url; a.download = name; a.click();
     URL.revokeObjectURL(url);
-    setNotice('已导出到本地下载目录');
+    const rawWarnings = res.headers.get('X-Export-Warnings');
+    const warnings = rawWarnings ? decodeURIComponent(rawWarnings) : '';
+    setNotice(`已导出 ${exportFormat === 'docx' ? 'Word (.docx)' : 'Markdown (.md)'} 到本地下载目录${warnings ? `；提示：${warnings}` : ''}`);
   };
 
   const generateDocPrompt = async () => {
@@ -343,6 +352,21 @@ export function DocsPage() {
           <button type="button" className="btn btn-secondary" data-testid="capture-view" onClick={() => void capturePreview('view')}><Camera size={15} /> 截取画面</button>
           <button type="button" className="btn btn-ghost" data-testid="capture-full-page" onClick={() => void capturePreview('fullPage')} title="把整页原型的长图一次截下来"><Camera size={15} /> 截取整页</button>
           <button type="button" className="btn btn-secondary" onClick={generateDocPrompt}><WandSparkles size={15} /> 写文档提示词</button>
+          <select
+            className="input"
+            aria-label="导出格式"
+            data-testid="export-format"
+            style={{ height: 30, width: 132 }}
+            value={exportFormat}
+            onChange={(e) => {
+              const next = e.target.value as ExportFormat;
+              setExportFormat(next);
+              window.localStorage.setItem(EXPORT_FORMAT_KEY, next);
+            }}
+          >
+            <option value="md">Markdown .md</option>
+            <option value="docx">Word .docx</option>
+          </select>
           <button type="button" className="btn btn-secondary" onClick={exportDoc}><Download size={15} /> 导出</button>
         </div>
       </div>

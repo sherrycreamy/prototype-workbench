@@ -7,6 +7,7 @@ import { atomicWrite, safeResolve } from '../lib/fs.js';
 import { moveToTrash } from '../lib/trash.js';
 import { writeDocsFile } from '../protocol/files.js';
 import { safeIndex, safeRemove } from './search.js';
+import { markdownToDocx } from './docFormats.js';
 
 export const DEFAULT_TEMPLATE = `# 需求文档：[功能名称]
 
@@ -207,15 +208,46 @@ export function saveScreenshot(dataDir: string, projectId: string, docId: string
   return `../assets/${name}`;
 }
 
-/** 导出 .md；含本地图片时打包 zip（md + assets） */
-export async function exportDoc(dataDir: string, docId: string): Promise<{ type: 'md' | 'zip'; name: string; buffer: Buffer }> {
+export type DocExportFormat = 'md' | 'docx';
+
+interface ExportResult {
+  type: 'md' | 'zip' | 'docx';
+  name: string;
+  buffer: Buffer;
+  warnings: string[];
+}
+
+/**
+ * 导出成品。md 是原来的行为（纯 md，含本地图时打包 zip）；docx 会真正把图片嵌进
+ * word/media，仍是纯本机生成。真源始终是 .md，导出不写回文件、不产生新版本。
+ */
+export async function exportDoc(dataDir: string, docId: string, format: DocExportFormat = 'md'): Promise<ExportResult> {
   const doc = getDoc(docId);
   if (!doc) throw new Error('文档不存在');
   const projectId = doc.project_id as string;
   const md = doc.markdown as string;
+
+  if (format === 'docx') {
+    const { buffer, warnings } = await markdownToDocx(md, {
+      resolveImage: (src) => {
+        // 只兑现文档自己引用的 ../assets/<file>；外链/越界路径一律不读、不联网
+        const cleaned = src.split(/[?#]/)[0].replace(/\\/g, '/');
+        if (!/^(?:\.\.\/)?assets\/[A-Za-z0-9._-]+$/.test(cleaned)) return null;
+        const name = path.basename(cleaned);
+        if (!/\.(png|jpe?g|gif|webp|bmp)$/i.test(name)) return null;
+        let file: string;
+        try { file = safeResolve(dataDir, 'projects', projectId, 'assets', name); }
+        catch { return null; }
+        if (!fs.existsSync(file) || !fs.statSync(file).isFile()) return null;
+        return { buffer: fs.readFileSync(file), ext: path.extname(file).slice(1).toLowerCase() };
+      },
+    });
+    return { type: 'docx', name: `${doc.title}.docx`, buffer, warnings };
+  }
+
   const hasImages = /!\[[^\]]*\]\([^)]*assets\//.test(md);
   if (!hasImages) {
-    return { type: 'md', name: `${doc.title}.md`, buffer: Buffer.from(md, 'utf8') };
+    return { type: 'md', name: `${doc.title}.md`, buffer: Buffer.from(md, 'utf8'), warnings: [] };
   }
   const chunks: Buffer[] = [];
   const archiver = (await import('archiver')).default;
@@ -229,5 +261,5 @@ export async function exportDoc(dataDir: string, docId: string): Promise<{ type:
     if (fs.existsSync(assetsDir)) archive.directory(assetsDir, 'assets');
     void archive.finalize();
   });
-  return { type: 'zip', name: `${doc.title}-含图片.zip`, buffer: Buffer.concat(chunks) };
+  return { type: 'zip', name: `${doc.title}-含图片.zip`, buffer: Buffer.concat(chunks), warnings: [] };
 }

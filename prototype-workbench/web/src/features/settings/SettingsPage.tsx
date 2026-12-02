@@ -49,7 +49,7 @@ export function SettingsPage() {
     mutationFn: (id: string) => apiDelete(`/api/templates/${id}`),
     onSuccess: () => void qc.invalidateQueries({ queryKey: ['templates'] }),
   });
-  // 模板正文：点「编辑」就地改，也可从本机 .md 导入成新模板
+  // 模板正文：点「编辑」就地改，也可从本机 .md / .doc / .docx 导入成新模板（Word 会转 Markdown）
   const [editingTpl, setEditingTpl] = useState<Template | null>(null);
   const [tplDraft, setTplDraft] = useState({ name: '', content: '' });
   const saveTemplate = useMutation({
@@ -62,10 +62,27 @@ export function SettingsPage() {
     onError: (e: Error) => setNotice(`模板保存失败：${e.message}`),
   });
   const importTemplate = async (file: File) => {
+    const ext = file.name.split('.').pop()?.toLowerCase() || '';
     try {
-      const content = await file.text();
-      await apiPost('/api/templates', { name: file.name.replace(/\.(md|markdown|txt)$/i, ''), content });
-      setNotice(`已导入模板：${file.name}`);
+      let warnings: string[] = [];
+      if (ext === 'doc' || ext === 'docx') {
+        // Word 是二进制，交给服务端转 Markdown；模板表里存的仍是纯文本
+        const base64 = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result).split(',')[1] || '');
+          reader.onerror = () => reject(new Error('读取文件失败'));
+          reader.readAsDataURL(file);
+        });
+        const res = await apiPost<{ ok: boolean; error?: string; warnings?: string[] }>(
+          '/api/templates/import', { name: file.name, ext, base64 },
+        );
+        if (!res.ok) throw new Error(res.error || '转换失败');
+        warnings = res.warnings || [];
+      } else {
+        const content = await file.text();
+        await apiPost('/api/templates', { name: file.name.replace(/\.(md|markdown|txt)$/i, ''), content });
+      }
+      setNotice(`已导入模板：${file.name}${warnings.length ? `（${warnings.join('；')}）` : ''}`);
       void qc.invalidateQueries({ queryKey: ['templates'] });
     } catch (e) {
       setNotice(`模板导入失败：${(e as Error).message}`);
@@ -136,7 +153,7 @@ export function SettingsPage() {
                   <div className="card" style={{ margin: '8px 0', padding: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
                     <label className="label" htmlFor="tpl-name">模板名称</label>
                     <input id="tpl-name" className="input" value={tplDraft.name} onChange={(e) => setTplDraft({ ...tplDraft, name: e.target.value })} />
-                    <label className="label" htmlFor="tpl-content">模板正文（Markdown）</label>
+                    <label className="label" htmlFor="tpl-content">模板正文（Markdown，Word 导入后也会转成此格式）</label>
                     <textarea
                       id="tpl-content"
                       className="input mono"
@@ -157,11 +174,11 @@ export function SettingsPage() {
               <button type="button" className="btn btn-secondary" disabled={!newTpl.trim()} onClick={() => addTemplate.mutate()}><Plus size={15} /> 新建</button>
             </div>
             <div style={{ marginTop: 12 }}>
-              <label className="label" htmlFor="tpl-import">或从本机导入 .md 作为模板</label>
+              <label className="label" htmlFor="tpl-import">或从本机导入 .md / .doc / .docx 作为模板</label>
               <input
                 id="tpl-import"
                 type="file"
-                accept=".md,.markdown,.txt"
+                accept=".md,.markdown,.txt,.doc,.docx"
                 onChange={(e) => {
                   const f = e.target.files?.[0];
                   if (f) void importTemplate(f);

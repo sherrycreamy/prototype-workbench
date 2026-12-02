@@ -7,6 +7,7 @@ import {
   saveScreenshot, syncDocFromFile, updateDoc,
 } from '../services/docs.js';
 import { getPage, pageDir } from '../services/pages.js';
+import { DOCX_MIME, wordToMarkdown } from '../services/docFormats.js';
 import { safeResolve } from '../lib/fs.js';
 
 export async function docRoutes(app: FastifyInstance, dataDir: string) {
@@ -25,6 +26,30 @@ export async function docRoutes(app: FastifyInstance, dataDir: string) {
   app.delete<{ Params: { id: string } }>('/api/templates/:id', async (req) => {
     try { deleteTemplate(req.params.id); return { ok: true }; }
     catch (err) { return { error: (err as Error).message }; }
+  });
+  /** Word 模板导入：转成 Markdown 后再入库，模板表依旧只存纯文本 */
+  app.post('/api/templates/import', async (req) => {
+    const body = req.body as { name?: string; ext?: string; base64?: string };
+    const ext = (body?.ext || '').toLowerCase();
+    // 与项目其它路由一致：返回 ok:false + 可读原因，让前端能直接显示，而不是只报 HTTP 400
+    if (ext !== 'doc' && ext !== 'docx') {
+      return { ok: false, error: '只支持导入 .doc / .docx；.md 请用原来的导入入口' };
+    }
+    const name = (body.name || '').trim().replace(/\.(docx?|md|markdown|txt)$/i, '');
+    if (!name) return { ok: false, error: '模板名称不能为空' };
+    const base64 = body.base64 || '';
+    if (!base64 || base64.length > 12 * 1024 * 1024 || !/^[A-Za-z0-9+/=\s]+$/.test(base64)) {
+      return { ok: false, error: '文件内容不合法或超过 12MB' };
+    }
+    const buffer = Buffer.from(base64, 'base64');
+    if (!buffer.length) return { ok: false, error: '文件内容为空' };
+    try {
+      const result = await wordToMarkdown(buffer, ext);
+      const template = createTemplate(name, result.markdown);
+      return { ok: true, template, warnings: result.warnings };
+    } catch (err) {
+      return { ok: false, error: (err as Error).message };
+    }
   });
 
   app.get<{ Params: { pid: string } }>('/api/projects/:pid/docs', async (req) => ({ docs: listDocs(req.params.pid) }));
@@ -73,11 +98,15 @@ export async function docRoutes(app: FastifyInstance, dataDir: string) {
     } catch (err) { return { error: (err as Error).message }; }
   });
 
-  app.get<{ Params: { id: string } }>('/api/docs/:id/export', async (req, reply) => {
+  app.get<{ Params: { id: string }; Querystring: { format?: string } }>('/api/docs/:id/export', async (req, reply) => {
     try {
-      const result = await exportDoc(dataDir, req.params.id);
+      const result = await exportDoc(dataDir, req.params.id, req.query.format === 'docx' ? 'docx' : 'md');
       reply.header('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(result.name)}`);
-      reply.type(result.type === 'zip' ? 'application/zip' : 'text/markdown; charset=utf-8');
+      if (result.warnings.length) reply.header('X-Export-Warnings', encodeURIComponent(result.warnings.join('；')));
+      reply.type(
+        result.type === 'zip' ? 'application/zip'
+          : result.type === 'docx' ? DOCX_MIME : 'text/markdown; charset=utf-8',
+      );
       return reply.send(result.buffer);
     } catch (err) { return reply.code(400).send({ error: (err as Error).message }); }
   });
