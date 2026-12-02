@@ -1,0 +1,33 @@
+{
+  "name": "prototype-workbench",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "workspaces": ["shared", "server", "web"],
+  "scripts": {
+    "dev": "concurrently -k -n server,web -c cyan,magenta \"npm:dev:server\" \"npm:dev:web\"",
+    "dev:server": "npm run dev -w @workbench/server",
+    "dev:web": "npm run dev -w @workbench/web",
+    "build": "npm run build -w @workbench/shared && npm run build -w @workbench/server && npm run build -w @workbench/web",
+    "start": "npm run start -w @workbench/server",
+    "test": "npm run test -w @workbench/shared && npm run test -w @workbench/server && npm run test -w @workbench/web",
+    "test:all": "npm test && npm run e2e",
+    "e2e": "npm run e2e -w @workbench/web",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "lint": "eslint .",
+    "perf": "node scripts/perf-check.mjs",
+    "drill": "node scripts/migration-drill.mjs"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.17.0",
+    "concurrently": "^9.1.2",
+    "eslint": "^9.17.0",
+    "prettier": "^3.4.2",
+    "typescript": "^5.7.3",
+    "typescript-eslint": "^8.18.2",
+    "vitest": "^3.2.4"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

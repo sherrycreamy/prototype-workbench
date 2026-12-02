@@ -1,0 +1,74 @@
+/* achromatic-ledger：无彩框架，唯一蓝色只标当前数据元素 */
+:root {
+  --ground: #f2f4f7;
+  --surface: #ffffff;
+  --raised: #eeeeee;
+  --active: #e9e9e9;
+  --border: #e6e6e6;
+  --rule: #f0f0f0;
+  --control: #d4d4d4;
+  --text: #0a0a0a;
+  --muted: #6b6b6b;
+  --faint: #6b6b6b;
+  --primary: #141414;
+  --primary-ink: #ffffff;
+  --data: #1d5fbf;
+  --data-soft: #e8f0fb;
+  --positive: #2e7d32;
+  --negative: #c4242a;
+  --warning: #92400e;
+  --pill-positive-bg: #dcfae5;
+  --pill-positive-ink: #04250e;
+  --pill-negative-bg: #ffedea;
+  --pill-negative-ink: #831c1e;
+  --pill-warning-bg: #fffbeb;
+  --pill-warning-ink: #92400e;
+  --pill-neutral-bg: #eeeeee;
+  --pill-neutral-ink: #3d3d3d;
+
+  --font-sans: 'Geist', system-ui, -apple-system, sans-serif;
+  --font-mono: 'Geist Mono', ui-monospace, monospace;
+  --fs-title: 24px;
+  --fs-section: 16px;
+  --fs-kpi: 30px;
+  --fs-body: 14px;
+  --fs-small: 12px;
+  --lh-body: 20px;
+  --lh-small: 16px;
+
+  --gap: 12px;
+  --pad: 24px;
+  --card-pad: 20px;
+  --sidebar-width: 256px;
+  --nav-pitch: 34px;
+  --row-height: 44px;
+  --control-height: 36px;
+  --radius-card: 8px;
+  --radius-control: 6px;
+  --radius-chip: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 150ms !important;
+  }
+  .dialog,
+  .sheet {
+    transform: none !important;
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .dialog,
+  .sheet {
+    background: #fff;
+  }
+}
+@media (prefers-contrast: more) {
+  :root {
+    --border: #bdbdbd;
+    --control: #8f8f8f;
+  }
+}

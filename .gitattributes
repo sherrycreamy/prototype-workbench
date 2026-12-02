@@ -1,0 +1,15 @@
+# 统一换行，保证 .command 启动脚本在本机可直接执行
+* text=auto eol=lf
+*.command text eol=lf
+
+# 二进制资源不做文本归一化 / diff
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.woff binary
+*.woff2 binary
+*.zip binary
+*.rtf binary

@@ -1,0 +1,39 @@
+# ---- 依赖与构建产物（任意层级）----
+node_modules/
+dist/
+.vite/
+.vite-temp/
+coverage/
+*.tsbuildinfo
+
+# ---- 测试与运行产物 ----
+test-results/
+playwright-report/
+blob-report/
+*.log
+*.tmp
+*.temp
+tmp/
+temp/
+
+# ---- 本机运行时数据 / 密钥 ----
+.env
+.env.*
+!.env.example
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.pem
+*.key
+
+# ---- macOS / 编辑器 ----
+.DS_Store
+._*
+.idea/
+.vscode/
+*.swp
+
+# ---- WorkBuddy 会话状态：保留在本机磁盘，不纳入版本控制 ----
+.workbuddy/
